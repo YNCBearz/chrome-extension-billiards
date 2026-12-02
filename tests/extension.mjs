@@ -83,6 +83,8 @@ try {
   let page = await launch();
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
   assert.equal(worker.url(), `chrome-extension://${id}/background.js`);
+  assert.equal(await page.evaluate(() => chrome.runtime.getManifest().name), 'DoReMi 撞球小教室');
+  assert.equal(await page.title(), 'DoReMi 撞球小教室');
   assert.equal(await page.locator('#stage').textContent(), '擺放母球');
   await screenshot(page, 'placing');
   const table = await page.locator('#viewport').boundingBox();
