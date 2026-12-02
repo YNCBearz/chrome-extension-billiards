@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const source = resolve(process.env.BILLIARDS_EXTENSION_DIR ?? 'dist');
-const sandbox = await mkdtemp(join(tmpdir(), 'nine-ball-chrome-'));
+const sandbox = await mkdtemp(join(tmpdir(), 'doremi-billiards-chrome-'));
 const profiles = join(sandbox, 'profile');
 const unpacked = join(sandbox, 'extension');
 const screenshotDirectory = process.env.BILLIARDS_SCREENSHOT_DIR;
@@ -64,7 +64,7 @@ async function chargeFull(page) {
 
 async function savedGame(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('nine-ball-practice');
+    const request = indexedDB.open('doremi-billiards');
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
@@ -83,8 +83,8 @@ try {
   let page = await launch();
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
   assert.equal(worker.url(), `chrome-extension://${id}/background.js`);
-  assert.equal(await page.evaluate(() => chrome.runtime.getManifest().name), 'DoReMi 撞球小教室');
-  assert.equal(await page.title(), 'DoReMi 撞球小教室');
+  assert.equal(await page.evaluate(() => chrome.runtime.getManifest().name), 'DoReMi 撞球');
+  assert.equal(await page.title(), 'DoReMi 撞球');
   assert.equal(await page.locator('#stage').textContent(), '擺放母球');
   await screenshot(page, 'placing');
   const table = await page.locator('#viewport').boundingBox();

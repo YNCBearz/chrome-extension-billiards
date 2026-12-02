@@ -1,4 +1,4 @@
-# DoReMi 撞球小教室
+# DoReMi 撞球
 
 桌面 Chrome 的離線單人 3D 九號球練習。
 

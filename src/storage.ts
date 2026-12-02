@@ -36,7 +36,7 @@ function matches(stored: Progress | undefined, expected: Game | undefined): bool
   return stored?.game.id === expected?.id && stored?.game.shots.length === expected?.shots.length;
 }
 
-export async function openStorage(factory: IDBFactory = indexedDB, databaseName = 'nine-ball-practice') {
+export async function openStorage(factory: IDBFactory = indexedDB, databaseName = 'doremi-billiards') {
   const request = factory.open(databaseName, 1);
   request.onupgradeneeded = () => {
     request.result.createObjectStore(ACTIVE);

@@ -29,8 +29,8 @@ else
 fi
 
 case "$(uname -s)" in
-  Darwin) parent="$HOME/Library/Application Support/NineBallPractice" ;;
-  Linux) parent="${XDG_DATA_HOME:-$HOME/.local/share}/nine-ball-practice" ;;
+  Darwin) parent="$HOME/Library/Application Support/DoReMiBilliards" ;;
+  Linux) parent="${XDG_DATA_HOME:-$HOME/.local/share}/doremi-billiards" ;;
   *) printf '%s\n' 'This installer supports macOS and Linux.' >&2; exit 1 ;;
 esac
 parent="${BILLIARDS_INSTALL_ROOT:-$parent}"

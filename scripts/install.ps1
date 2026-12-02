@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $parent = if ($env:BILLIARDS_INSTALL_ROOT) {
     $env:BILLIARDS_INSTALL_ROOT
 } else {
-    Join-Path $env:LOCALAPPDATA 'NineBallPractice'
+    Join-Path $env:LOCALAPPDATA 'DoReMiBilliards'
 }
 New-Item -ItemType Directory -Path $parent -Force | Out-Null
 $parent = (Resolve-Path -LiteralPath $parent).Path
