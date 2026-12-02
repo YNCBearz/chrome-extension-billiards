@@ -2,27 +2,67 @@
 
 桌面 Chrome 的離線單人 3D 九號球練習。
 
-## 用終端機安裝
+## 從 repo 安裝
 
-把 `billiards-chrome.zip` 和對應的安裝腳本放在同一個資料夾，切換到該資料夾後執行。
+目前還沒有 GitHub Release，要先 clone repo 在本機建置。
+
+**需要：** Git、Node.js 24 以上（用 `node -v` 確認）、Chrome。
 
 **macOS / Linux**
 
 ```sh
-sh install.sh --zip billiards-chrome.zip
+git clone https://github.com/YNCBearz/chrome-extension-billiards.git
+cd chrome-extension-billiards
+npm ci
+npm run package
+sh release/install.sh --zip release/billiards-chrome.zip
 ```
 
 **Windows PowerShell**
 
 ```powershell
-powershell -File .\install.ps1 -Zip .\billiards-chrome.zip
+git clone https://github.com/YNCBearz/chrome-extension-billiards.git
+cd chrome-extension-billiards
+npm ci
+npm run package
+powershell -File .\release\install.ps1 -Zip .\release\billiards-chrome.zip
 ```
 
-腳本會解壓縮並印出安裝路徑。首次安裝時，在 Chrome 開啟 `chrome://extensions`，打開「開發人員模式」，點「載入未封裝項目」，選擇腳本印出的資料夾。更新時，對新 ZIP 再執行一次腳本，然後在同一頁點「重新載入」。
+安裝腳本會解壓縮，並印出擴充功能的安裝資料夾。
 
-### 從 GitHub 下載並安裝
+### 在 Chrome 載入（只有第一次）
 
-正式版本開放公開下載後，可以只下載對應的安裝腳本，讓腳本下載並解壓最新版。 [GitHub Releases](https://github.com/YNCBearz/chrome-extension-billiards/releases)
+1. 開啟 `chrome://extensions`
+2. 打開右上角「開發人員模式」
+3. 點「載入未封裝項目」，選擇安裝腳本印出的資料夾
+
+### 更新
+
+在 repo 資料夾執行：
+
+**macOS / Linux**
+
+```sh
+git pull
+npm ci
+npm run package
+sh release/install.sh --zip release/billiards-chrome.zip
+```
+
+**Windows PowerShell**
+
+```powershell
+git pull
+npm ci
+npm run package
+powershell -File .\release\install.ps1 -Zip .\release\billiards-chrome.zip
+```
+
+然後到 `chrome://extensions`，在這個擴充功能上點「重新載入」。
+
+### 從 GitHub Release 安裝
+
+發布 [GitHub Release](https://github.com/YNCBearz/chrome-extension-billiards/releases) 後，就不必 clone 或安裝 Node.js。只要下載對應的安裝腳本，腳本會下載並解壓縮最新版本。
 
 **macOS / Linux**
 
