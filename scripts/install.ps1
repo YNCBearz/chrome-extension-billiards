@@ -43,7 +43,8 @@ try {
             throw 'The ZIP does not contain the built extension.'
         }
     }
-    if (Test-Path -PathType Container -LiteralPath $destination) {
+    $firstInstall = !(Test-Path -PathType Container -LiteralPath $destination)
+    if (!$firstInstall) {
         Move-Item -LiteralPath $destination -Destination $previous
     }
     Move-Item -LiteralPath $next -Destination $destination
@@ -51,6 +52,22 @@ try {
     Write-Output "Chrome extension folder:`n$destination"
     Write-Output 'First install: open chrome://extensions, turn on Developer mode, and choose Load unpacked.'
     Write-Output 'Update: open chrome://extensions and click Reload on the extension.'
+
+    if ($env:BILLIARDS_NO_OPEN -ne '1') {
+        try {
+            Start-Process -FilePath 'chrome' -ArgumentList 'chrome://extensions'
+            Write-Output "`nOpened chrome://extensions in Chrome."
+        } catch {
+            Write-Output "`nCould not open Chrome; open chrome://extensions yourself."
+        }
+        if ($firstInstall) {
+            try {
+                Set-Clipboard -Value $destination
+                Write-Output 'The folder path is on the clipboard: paste it into the Load unpacked dialog.'
+            } catch {}
+            try { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$destination`"" } catch {}
+        }
+    }
 } finally {
     if (!(Test-Path -LiteralPath $destination) -and (Test-Path -LiteralPath $previous)) {
         Move-Item -LiteralPath $previous -Destination $destination

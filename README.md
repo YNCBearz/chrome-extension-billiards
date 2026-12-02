@@ -28,13 +28,16 @@ npm run package
 powershell -File .\release\install.ps1 -Zip .\release\billiards-chrome.zip
 ```
 
-安裝腳本會解壓縮，並印出擴充功能的安裝資料夾。
+安裝腳本會解壓縮、印出擴充功能的安裝資料夾，並直接在 Chrome 打開 `chrome://extensions`。第一次安裝時，還會把資料夾路徑複製到剪貼簿，並在 Finder／檔案總管中顯示這個資料夾。
 
 ### 在 Chrome 載入（只有第一次）
 
-1. 開啟 `chrome://extensions`
-2. 打開右上角「開發人員模式」
-3. 點「載入未封裝項目」，選擇安裝腳本印出的資料夾
+1. 在腳本打開的 `chrome://extensions` 頁面，打開右上角「開發人員模式」
+2. 點「載入未封裝項目」，選擇安裝腳本印出的資料夾
+   - macOS：在選擇視窗按 `Cmd+Shift+G`，貼上路徑後按 Return
+   - Windows：把路徑貼到選擇視窗上方的網址列
+
+如果 Chrome 沒有自動打開，請自己開啟 `chrome://extensions`。不想讓腳本打開任何視窗，執行前設定環境變數 `BILLIARDS_NO_OPEN=1`。
 
 ### 更新
 
@@ -58,7 +61,7 @@ npm run package
 powershell -File .\release\install.ps1 -Zip .\release\billiards-chrome.zip
 ```
 
-然後到 `chrome://extensions`，在這個擴充功能上點「重新載入」。
+腳本會打開 `chrome://extensions`，在這個擴充功能上點「重新載入」。
 
 ### 從 GitHub Release 安裝
 
