@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { FRAME_RATE, FRAME_STRIDE, POCKETED } from './model.ts';
+import { FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
 import type { Layout, Point, Position, Trajectory } from './model.ts';
 
 const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
@@ -55,8 +55,9 @@ export class TableView {
   private readonly ray = new T.Raycaster();
   private readonly ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   private readonly balls: T.Mesh[] = [];
-  private readonly markings = new T.Group();
+  private readonly openingArea: T.Mesh;
   private readonly cue = new T.Group();
+  private readonly cueHighlight: T.Mesh;
   private readonly ghost: T.Mesh;
   private readonly trails = new T.Group();
   private camera: T.Camera = this.top;
@@ -130,18 +131,18 @@ export class TableView {
       this.scene.add(pocket);
     }
 
-    const headLine = new T.LineDashedMaterial({ color: '#eee4bb', dashSize: .026, gapSize: .018 });
-    const front = meshBox(table.width, .001, table.length / 4,
+    const head = headString(layout);
+    const headLine = new T.Mesh(new T.PlaneGeometry(table.width, .005),
+      new T.MeshBasicMaterial({ color: '#eee4bb', transparent: true, opacity: .76, depthWrite: false }));
+    headLine.rotation.x = -Math.PI / 2;
+    headLine.position.set(0, .004, -head);
+    const back = -table.length / 2 + radius;
+    this.openingArea = new T.Mesh(new T.PlaneGeometry(table.width - 2 * radius, head - back),
       new T.MeshBasicMaterial({ color: '#c3dd94', transparent: true, opacity: .13, depthWrite: false }));
-    front.position.set(0, .002, table.length * 3 / 8);
-    const line = new T.Line(new T.BufferGeometry().setFromPoints([
-      new T.Vector3(-table.width / 2, .003, table.length / 4),
-      new T.Vector3(table.width / 2, .003, table.length / 4),
-    ]), headLine);
-    line.computeLineDistances();
-    this.markings.add(front, line);
-    this.markings.visible = false;
-    this.scene.add(this.markings);
+    this.openingArea.rotation.x = -Math.PI / 2;
+    this.openingArea.position.set(0, .002, -(head + back) / 2);
+    this.openingArea.visible = false;
+    this.scene.add(this.openingArea, headLine);
     const spot = new T.Mesh(new T.CircleGeometry(.009, 20), material('#d6c9a3'));
     spot.rotation.x = -Math.PI / 2;
     spot.position.set(0, .001, -table.length / 4);
@@ -159,6 +160,12 @@ export class TableView {
     this.ghost = new T.Mesh(sphere, new T.MeshBasicMaterial({ color: '#fff3d2', transparent: true, opacity: .6 }));
     this.ghost.visible = false;
     this.scene.add(this.ghost);
+
+    this.cueHighlight = new T.Mesh(new T.RingGeometry(radius * 1.3, radius * 1.55, 48),
+      new T.MeshBasicMaterial({ color: '#9bf3de', transparent: true, opacity: .85, depthWrite: false }));
+    this.cueHighlight.rotation.x = -Math.PI / 2;
+    this.cueHighlight.visible = false;
+    this.scene.add(this.cueHighlight);
 
     const tip = new T.Mesh(new T.CylinderGeometry(.006, .006, .023, 14), material('#b7bdad'));
     tip.position.y = .0115;
@@ -240,11 +247,24 @@ export class TableView {
 
   setCamera(top: boolean, position?: Point, angle = 0) {
     this.camera = top ? this.top : this.low;
-    if (top || !position) return;
-    const x = Math.cos(angle);
-    const y = Math.sin(angle);
-    this.low.position.set(position.x - x * .56, .23, -position.y + y * .56);
-    this.low.lookAt(position.x + x * .86, this.layout.radius, -position.y - y * .86);
+    if (!top && position) this.positionLowCamera(position.x, -position.y, angle);
+  }
+
+  private positionLowCamera(x: number, z: number, angle: number) {
+    const dx = Math.cos(angle);
+    const dz = -Math.sin(angle);
+    this.low.position.set(x - dx * .56, .23, z - dz * .56);
+    this.low.lookAt(x + dx * .86, this.layout.radius, z + dz * .86);
+  }
+
+  followCue(angle?: number) {
+    this.cueHighlight.visible = false;
+    const cueBall = this.balls[0];
+    if (angle === undefined || this.camera !== this.low || !cueBall.visible) return;
+    const { x, z } = cueBall.position;
+    this.positionLowCamera(x, z, angle);
+    this.cueHighlight.position.set(x, .006, z);
+    this.cueHighlight.visible = true;
   }
 
   aim(position?: Point, angle = 0, side = 0, lift = 0, charge = 0) {
@@ -260,7 +280,7 @@ export class TableView {
   }
 
   placement(point?: Point, valid = false, opening = false) {
-    this.markings.visible = opening;
+    this.openingArea.visible = opening;
     this.ghost.visible = !!point;
     if (!point) return;
     this.ghost.position.set(point.x, this.layout.radius, -point.y);

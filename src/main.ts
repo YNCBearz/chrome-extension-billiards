@@ -1,8 +1,9 @@
 import './style.css';
-import { LEADERBOARD_SIZE } from './model.ts';
+import { CHARGE_TIME_MS, KEYBOARD_AIM_STEP, POINTER_AIM_STEP, cueSpeed } from './controls.ts';
+import { LEADERBOARD_SIZE, headString } from './model.ts';
 import type { Game, Layout, Point, Position, Stroke, Trajectory } from './model.ts';
 import type { PhysicsReply, PhysicsRequest } from './physics.ts';
-import { foulText, headString, lowestBall, newGame, placementError, settleStroke } from './rules.ts';
+import { foulText, lowestBall, newGame, placementError, settleStroke } from './rules.ts';
 import { compareRanks, openStorage, rankFor } from './storage.ts';
 import { TableView } from './table-view.ts';
 
@@ -110,23 +111,25 @@ async function start() {
 
   function resetStroke(resetAngle = false) {
     tip = { x: 0, y: 0 };
-    top = false;
     aimLocked = false;
     placement = null;
     hover = undefined;
     hoverError = '';
     placingByKeyboard = false;
-    if (resetAngle) angle = Math.PI / 2;
+    if (resetAngle) {
+      angle = Math.PI / 2;
+      top = false;
+    }
   }
 
   function power(at = performance.now()) {
-    return chargeAt === undefined ? 0 : Math.min((at - chargeAt) / 1150, 1);
+    return chargeAt === undefined ? 0 : Math.min(Math.max((at - chargeAt) / CHARGE_TIME_MS, 0), 1);
   }
 
   function updateCharge(at = performance.now()) {
     const force = power(at);
     element<HTMLMeterElement>('power').value = force;
-    element('power-readout').textContent = `${Math.round(force * 100)}%`;
+    element('power-readout').textContent = `${Math.floor(force * 100)}%`;
     if (chargeAt !== undefined) {
       view.aim(cuePosition(), angle, tip.x, tip.y, force);
       view.render();
@@ -135,13 +138,13 @@ async function start() {
 
   function update() {
     const isPlacing = placing();
-    const overview = !!replay || rolling || game.phase === 'complete' || isPlacing || top;
+    const overview = !!replay || game.phase === 'complete' || isPlacing || top;
     const active = canShoot();
-    if (!rolling && !replay) {
+    if (!rolling && !saving && !replay) {
       const balls = placement ? [...game.balls, { id: 0, ...placement }] : game.balls;
       view.setPositions(balls);
     }
-    view.setCamera(overview, cuePosition(), angle);
+    if (!rolling && !saving) view.setCamera(overview, cuePosition(), angle);
     view.aim(active ? cuePosition() : undefined, angle, tip.x, tip.y, power());
     view.placement(isPlacing ? hover : undefined, !hoverError, isPlacing && game.phase === 'break');
     view.render();
@@ -184,7 +187,7 @@ async function start() {
       : rolling ? '擊球中' : saving ? '儲存中' : game.phase === 'complete' ? '完賽'
       : isPlacing ? '擺放母球' : game.phase === 'break' ? '準備開球' : '瞄準';
     tableHelp.hidden = !isPlacing;
-    tableHelp.textContent = game.phase === 'break' ? '點選開球線後的淺色區域擺放母球' : '點選桌面擺放自由球';
+    tableHelp.textContent = game.phase === 'break' ? '點選白色開球線後方的淺色區域擺放母球' : '點選桌面擺放自由球';
     replayPanel.hidden = !replay;
     newButton.disabled = busy || !!replay;
     rankButton.disabled = busy;
@@ -194,8 +197,8 @@ async function start() {
     else if (isPlacing) status.textContent = '點擊桌面，或用方向鍵移動母球、Enter 確認。';
     else if (game.phase === 'complete') status.textContent = '九號球入袋，球局完成。';
     else if (aimLocked) status.textContent = '已鎖定瞄準方向。';
-    else if (top) status.textContent = '點擊桌面設定瞄準方向，或用方向鍵微調。';
-    else status.textContent = '在桌面左右拖曳瞄準，方向鍵微調。';
+    else if (top) status.textContent = '用左右方向鍵瞄準，也可點擊桌面指定方向。';
+    else status.textContent = '用左右方向鍵瞄準，在桌面左右拖曳微調。';
     updateCharge();
   }
 
@@ -263,7 +266,9 @@ async function start() {
     update();
   }
 
-  function animate(trajectory: Trajectory, valid: () => boolean): Promise<boolean> {
+  function animate(
+    trajectory: Trajectory, valid: () => boolean, follow?: { angle: number; until: number },
+  ): Promise<boolean> {
     const started = performance.now();
     return new Promise(resolve => {
       function frame(now: number) {
@@ -273,6 +278,7 @@ async function start() {
         }
         const time = Math.min(trajectory.duration, Math.max(0, (now - started) / 1000));
         view.setFrame(trajectory, time);
+        view.followCue(follow && time < follow.until ? follow.angle : undefined);
         view.render();
         if (time < trajectory.duration) requestAnimationFrame(frame);
         else resolve(true);
@@ -304,7 +310,7 @@ async function start() {
     input = undefined;
     cancelAnimationFrame(chargeFrame);
     const stroke: Stroke = {
-      phi: angle, v0: .35 + force * 6.65, theta: layout.tilt,
+      phi: angle, v0: cueSpeed(force, game.phase === 'break'), theta: layout.tilt,
       a: tip.x * layout.tipOffsetScale, b: tip.y * layout.tipOffsetScale,
       seed: game.shots.length,
     };
@@ -318,7 +324,10 @@ async function start() {
       rolling = true;
       message = '等待全桌停球…';
       update();
-      await animate(reply.shot.trajectory, () => true);
+      const cueExit = reply.shot.events.find(event =>
+        event.ball === 0 && (event.kind === 'pocket' || event.kind === 'off'));
+      await animate(reply.shot.trajectory, () => true, { angle: stroke.phi, until: cueExit?.time ?? Infinity });
+      view.followCue();
       rolling = false;
       const next = settleStroke(game, balls, stroke, placement, reply.shot);
       saving = true;
@@ -491,7 +500,7 @@ async function start() {
     } else if (drag?.id === event.pointerId) {
       const delta = event.clientX - drag.x;
       drag.x = event.clientX;
-      changeAngle(-delta * (event.shiftKey ? .00033 : .0035));
+      changeAngle(-delta * POINTER_AIM_STEP);
     }
   });
   viewport.addEventListener('lostpointercapture', () => { drag = undefined; });
@@ -585,7 +594,7 @@ async function start() {
       }
     } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && canShoot()) {
       event.preventDefault();
-      changeAngle((event.key === 'ArrowLeft' ? 1 : -1) * (event.shiftKey ? .00025 : .0015));
+      changeAngle(event.key === 'ArrowLeft' ? KEYBOARD_AIM_STEP : -KEYBOARD_AIM_STEP);
     }
   });
   window.addEventListener('keyup', event => {

@@ -1,4 +1,4 @@
-import { REPLAY_FORMAT } from './model.ts';
+import { REPLAY_FORMAT, headString } from './model.ts';
 import type { Foul, Game, Layout, Phase, Point, Position, ShotEvent, Simulation, Stroke } from './model.ts';
 
 export const foulText: Record<Foul, string> = {
@@ -15,10 +15,6 @@ export function newGame(layout: Layout, id: string = crypto.randomUUID()): Game 
     id, layout, format: REPLAY_FORMAT, balls: layout.objectBalls, phase: 'break',
     foulCount: 0, shots: [], finishedAt: null,
   };
-}
-
-export function headString(layout: Layout): number {
-  return -layout.table.length / 4;
 }
 
 export function placementError(game: Game, point: Point): string {

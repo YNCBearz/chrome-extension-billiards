@@ -62,6 +62,22 @@ async function chargeFull(page) {
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '擊球中');
 }
 
+async function lastStroke(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('nine-ball-practice');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const progress = db.transaction('active').objectStore('active').get('current');
+      progress.onerror = () => { db.close(); reject(progress.error); };
+      progress.onsuccess = () => {
+        db.close();
+        resolve(progress.result.game.shots.at(-1).stroke);
+      };
+    };
+  }));
+}
+
 try {
   await cp(source, unpacked, { recursive: true });
   let page = await launch();
@@ -70,6 +86,9 @@ try {
   assert.equal(await page.locator('#stage').textContent(), '擺放母球');
   await screenshot(page, 'placing');
   const table = await page.locator('#viewport').boundingBox();
+  await page.mouse.click(table.x + table.width * .43, table.y + table.height * .5);
+  assert.equal(await page.locator('#stage').textContent(), '擺放母球');
+  assert.match(await page.locator('#status').textContent(), /中心須在開球線後/);
   await page.mouse.click(table.x + table.width * .21, table.y + table.height * .5);
   assert.equal(await page.locator('#stage').textContent(), '準備開球');
   await page.locator('#replace-cue').click();
@@ -81,15 +100,25 @@ try {
   await page.locator('#tip').press('ArrowUp');
   assert.equal(await page.locator('#tip-readout').textContent(), '高桿');
   await page.locator('#reset-tip').click();
+  await page.locator('#top-view').click();
   await chargeFull(page);
+  assert.equal(await page.locator('#top-view').getAttribute('aria-pressed'), 'true');
   await page.close();
 
   page = await openGame();
   assert.equal(await page.locator('#shot-count').textContent(), '0');
   assert.equal(await page.locator('#stage').textContent(), '擺放母球');
+  await page.locator('#viewport').focus();
+  await page.keyboard.press('ArrowUp');
   await placeCue(page);
-  for (let i = 0; i < 18; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await screenshot(page, 'before-follow');
   await chargeFull(page);
+  assert.equal(await page.locator('#low-view').getAttribute('aria-pressed'), 'true');
+  if (screenshotDirectory) {
+    await page.waitForTimeout(450);
+    await screenshot(page, 'following');
+  }
   await page.locator('#finish-dialog').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('#shot-count').textContent(), '1');
   assert.equal(await page.locator('#foul-count').textContent(), '0');
@@ -126,6 +155,20 @@ try {
   page = await openGame();
   assert.equal(await page.locator('#stage').textContent(), '瞄準');
   assert.equal(await page.locator('#shot-count').textContent(), '1');
+  await page.locator('#viewport').focus();
+  await page.keyboard.press('ArrowRight');
+  const aimTable = await page.locator('#viewport').boundingBox();
+  const x = Math.round(aimTable.x + aimTable.width / 2);
+  const y = Math.round(aimTable.y + aimTable.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 1, y);
+  await page.mouse.up();
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => document.querySelector('#shot-count').textContent === '2');
+  const stroke = await lastStroke(page);
+  assert.ok(Math.abs(stroke.phi - (Math.PI / 2 - .00945)) < 1e-10, `Saved heading: ${stroke.phi}`);
+  assert.ok(stroke.v0 >= .1 && stroke.v0 < .3, `Tap speed: ${stroke.v0}`);
   assert.deepEqual(remote, []);
   assert.deepEqual(problems, []);
   console.log('Offline extension, interrupted shot recovery, win, leaderboard, update, replay and settled progress passed.');

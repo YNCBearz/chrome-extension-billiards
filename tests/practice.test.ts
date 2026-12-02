@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
-import { FRAME_RATE, FRAME_STRIDE } from '../src/model.ts';
+import { cueSpeed } from '../src/controls.ts';
+import { FRAME_RATE, FRAME_STRIDE, headString } from '../src/model.ts';
 import type { Game, ShotEvent, Stroke, Trajectory } from '../src/model.ts';
 import { initializePhysics } from '../src/physics.ts';
 import { judgeStroke, newGame, placementError, settleStroke } from '../src/rules.ts';
@@ -29,7 +30,12 @@ test('9-foot geometry, rack on the foot spot and legal cue placement', () => {
   assert.equal(game.balls.find(b => b.id === 9)!.y, layout.table.length / 4);
   assert.equal(Math.min(...game.balls.map(b => b.y)), game.balls.find(b => b.id === 1)!.y);
   assert.equal(placementError(game, { x: 0, y: -.725 }), '');
-  assert.match(placementError(game, { x: 0, y: -.635 }), /開球線後/);
+  const line = headString(layout);
+  assert.equal(line, -.635);
+  assert.equal(placementError(game, { x: 0, y: line - .001 }), '');
+  assert.match(placementError(game, { x: 0, y: line }), /開球線後/);
+  assert.match(placementError(game, { x: 0, y: line + .001 }), /開球線後/);
+  assert.equal(placementError({ ...game, phase: 'ball-in-hand' }, { x: 0, y: line + .001 }), '');
   assert.match(placementError({ ...game, phase: 'ball-in-hand' }, { x: 0, y: .635 }), /重疊/);
   assert.match(placementError(game, { x: .65, y: -.725 }), /桌面/);
 });
@@ -72,9 +78,9 @@ test('nine-ball combination wins; a later scratch counts once and respots behind
 
 test('real WASM fixed break is deterministic and can win on a legal nine-ball pocket', () => {
   const game = newGame(layout);
-  const placed = { x: 0, y: -.725 };
+  const placed = { x: -.04, y: -.725 };
   const balls = [...game.balls, ball(0, placed.x, placed.y)];
-  const p = stroke(7, Math.PI / 2 - .027);
+  const p = stroke(cueSpeed(1, true), Math.PI / 2 - .054);
   const first = engine.simulate(balls, p);
   const second = engine.simulate([...balls].reverse(), p);
   assert.deepEqual(first.events, second.events);
@@ -82,6 +88,14 @@ test('real WASM fixed break is deterministic and can win on a legal nine-ball po
   assert.deepEqual(first.trajectory.frames, second.trajectory.frames);
   assert.equal(settleStroke(game, balls, p, placed, first).phase, 'complete');
   assert.ok(first.events.some(event => event.kind === 'pocket' && event.ball === 9));
+});
+
+test('weak shots use a wider charge range and the opening break has a separate speed cap', () => {
+  assert.equal(cueSpeed(0, false), .1);
+  assert.equal(cueSpeed(.5, false), .875);
+  assert.equal(cueSpeed(1, false), 3.2);
+  assert.equal(cueSpeed(1, true), 6);
+  assert.ok(cueSpeed(.5, true) > cueSpeed(.5, false));
 });
 
 test('ball examples distinguish straight, symmetric cuts, a thin contact, and a miss', () => {

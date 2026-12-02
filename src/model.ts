@@ -26,6 +26,10 @@ export interface Layout {
   tipOffsetScale: number;
 }
 
+export function headString(layout: Layout): number {
+  return -layout.table.length / 4;
+}
+
 export interface Stroke {
   phi: number;
   v0: number;
