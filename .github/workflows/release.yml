@@ -1,0 +1,21 @@
+name: Package Chrome extension
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --draft
+        env:
+          GH_TOKEN: ${{ github.token }}

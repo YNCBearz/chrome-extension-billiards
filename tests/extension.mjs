@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+
+const source = resolve(process.env.BILLIARDS_EXTENSION_DIR ?? 'dist');
+const sandbox = await mkdtemp(join(tmpdir(), 'nine-ball-chrome-'));
+const profiles = join(sandbox, 'profile');
+const unpacked = join(sandbox, 'extension');
+const screenshotDirectory = process.env.BILLIARDS_SCREENSHOT_DIR;
+if (screenshotDirectory) await mkdir(screenshotDirectory, { recursive: true });
+
+const manifest = JSON.parse(await readFile(join(source, 'manifest.json'), 'utf-8'));
+const signature = createHash('sha256').update(Buffer.from(manifest.key, 'base64')).digest('hex').slice(0, 32);
+const id = [...signature].map(character => 'abcdefghijklmnop'[parseInt(character, 16)]).join('');
+const url = `chrome-extension://${id}/index.html`;
+let context;
+const problems = [];
+const remote = [];
+
+async function launch() {
+  context = await chromium.launchPersistentContext(profiles, {
+    channel: 'chromium', headless: true, viewport: { width: 1440, height: 980 },
+    args: [`--disable-extensions-except=${unpacked}`, `--load-extension=${unpacked}`, '--enable-unsafe-swiftshader'],
+  });
+  context.on('request', request => {
+    if (/^https?:/.test(request.url())) remote.push(request.url());
+  });
+  await context.setOffline(true);
+  return openGame();
+}
+
+async function openGame() {
+  const page = await context.newPage();
+  page.on('pageerror', error => problems.push(String(error)));
+  page.on('console', message => {
+    if (message.type() === 'error') problems.push(message.text());
+  });
+  await page.goto(url);
+  await page.locator('#viewport canvas').waitFor();
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  return page;
+}
+
+async function screenshot(page, name) {
+  if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `${name}.png`) });
+}
+
+async function placeCue(page) {
+  await page.locator('#viewport').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#stage').textContent === '準備開球');
+}
+
+async function chargeFull(page) {
+  await page.locator('#viewport').focus();
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => document.querySelector('#power-readout').textContent === '100%');
+  await page.keyboard.up('Space');
+  await page.waitForFunction(() => document.querySelector('#stage').textContent === '擊球中');
+}
+
+try {
+  await cp(source, unpacked, { recursive: true });
+  let page = await launch();
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
+  assert.equal(worker.url(), `chrome-extension://${id}/background.js`);
+  assert.equal(await page.locator('#stage').textContent(), '擺放母球');
+  await screenshot(page, 'placing');
+  const table = await page.locator('#viewport').boundingBox();
+  await page.mouse.click(table.x + table.width * .21, table.y + table.height * .5);
+  assert.equal(await page.locator('#stage').textContent(), '準備開球');
+  await page.locator('#replace-cue').click();
+  await placeCue(page);
+  await screenshot(page, 'aim');
+  await page.locator('#top-view').click();
+  await page.locator('#replace-cue').click();
+  await placeCue(page);
+  await page.locator('#tip').press('ArrowUp');
+  assert.equal(await page.locator('#tip-readout').textContent(), '高桿');
+  await page.locator('#reset-tip').click();
+  await chargeFull(page);
+  await page.close();
+
+  page = await openGame();
+  assert.equal(await page.locator('#shot-count').textContent(), '0');
+  assert.equal(await page.locator('#stage').textContent(), '擺放母球');
+  await placeCue(page);
+  for (let i = 0; i < 18; i++) await page.keyboard.press('ArrowRight');
+  await chargeFull(page);
+  await page.locator('#finish-dialog').waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('#shot-count').textContent(), '1');
+  assert.equal(await page.locator('#foul-count').textContent(), '0');
+  await page.locator('#player-name').fill('離線球手');
+  await page.getByRole('button', { name: '儲存成績' }).click();
+  await page.waitForFunction(() => document.querySelector('#name-status').textContent.includes('已儲存'));
+
+  await context.close();
+  const version = manifest.version.split('.').map(Number);
+  version[2]++;
+  await writeFile(join(unpacked, 'manifest.json'), JSON.stringify({ ...manifest, version: version.join('.') }));
+  page = await launch();
+  assert.equal(await page.evaluate(() => chrome.runtime.getManifest().version), version.join('.'));
+  await page.locator('#finish-dialog').waitFor();
+  assert.equal(await page.locator('#name-form').isVisible(), false);
+  await page.locator('#close-finish').click();
+  await page.locator('#leaderboard').click();
+  assert.equal(await page.locator('#ranking .rank strong').textContent(), '離線球手');
+  await screenshot(page, 'ranking');
+  await page.getByRole('button', { name: '回放', exact: true }).click();
+  await page.locator('#replay').waitFor();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === '九號球入袋，球局完成。');
+  await screenshot(page, 'replay');
+  await page.getByRole('button', { name: '整局連播' }).click();
+  assert.match(await page.locator('#status').textContent(), /回放第 1 桿/);
+  await page.getByRole('button', { name: '返回球局' }).click();
+  await page.locator('#new-game').click();
+  await page.waitForFunction(() => document.querySelector('#stage').textContent === '擺放母球');
+  assert.equal(await page.locator('#shot-count').textContent(), '0');
+  await placeCue(page);
+  await chargeFull(page);
+  await page.waitForFunction(() => document.querySelector('#stage').textContent === '瞄準', { timeout: 15000 });
+  await page.close();
+  page = await openGame();
+  assert.equal(await page.locator('#stage').textContent(), '瞄準');
+  assert.equal(await page.locator('#shot-count').textContent(), '1');
+  assert.deepEqual(remote, []);
+  assert.deepEqual(problems, []);
+  console.log('Offline extension, interrupted shot recovery, win, leaderboard, update, replay and settled progress passed.');
+} finally {
+  if (context) await context.close();
+  await rm(sandbox, { recursive: true, force: true });
+}

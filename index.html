@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#121815">
+    <link rel="icon" href="./icons/icon-48.png">
+    <title>九號球練習室</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <div class="brand">
+          <img src="./icons/icon-48.png" alt="" width="44" height="44">
+          <div><h1>九號球練習室</h1><p>單人九號球 · WPA 九呎桌</p></div>
+        </div>
+        <div class="header-actions">
+          <button id="result" type="button" hidden>本局結果</button>
+          <button id="leaderboard" type="button">本機排行</button>
+          <button id="new-game" type="button">新的一局</button>
+        </div>
+      </header>
+
+      <section class="layout" aria-label="球桌與擊球控制">
+        <div class="main-panel">
+          <div class="table-toolbar">
+            <div class="view-switch" role="group" aria-label="球桌視角">
+              <button id="low-view" type="button" aria-pressed="true">瞄準視角</button>
+              <button id="top-view" type="button" aria-pressed="false">俯視</button>
+            </div>
+            <button id="lock" type="button" title="鎖定瞄準" hidden>鎖定瞄準</button>
+            <button id="replace-cue" type="button" hidden>重擺母球</button>
+            <span id="stage" class="stage">載入中</span>
+          </div>
+          <div id="viewport" tabindex="0" role="region" aria-label="3D 撞球桌，方向鍵微調瞄準">
+            <div id="table-help" class="table-help" hidden></div>
+          </div>
+          <div class="table-caption">
+            <p id="status" role="status">正在載入球桌及物理核心…</p>
+            <span id="save-status" role="status"></span>
+          </div>
+          <section id="replay" class="replay" aria-label="回放控制" hidden>
+            <div>
+              <label for="shot-select">回放桿次</label>
+              <select id="shot-select"></select>
+            </div>
+            <button id="play-all" type="button">整局連播</button>
+            <label class="check"><input id="trails" type="checkbox" checked> 顯示球路</label>
+            <button id="exit-replay" type="button">返回球局</button>
+          </section>
+        </div>
+
+        <aside class="controls">
+          <section class="score" aria-label="本局成績">
+            <div><span>桿數</span><strong id="shot-count">0</strong></div>
+            <div><span>犯規</span><strong id="foul-count">0</strong></div>
+            <div><span>目標球</span><strong id="target" class="target">1</strong></div>
+          </section>
+          <section class="stroke-card">
+            <h2>出桿控制</h2>
+            <div class="tip-control">
+              <span class="tip-label">高桿</span>
+              <div class="tip-row">
+                <span class="tip-label">左塞</span>
+                <button id="tip" class="tip" type="button" aria-label="母球打點，以方向鍵調整、按 Home 回到中心">
+                  <span class="tip-zone"></span><span id="tip-dot" class="tip-dot"></span>
+                </button>
+                <span class="tip-label">右塞</span>
+              </div>
+              <span class="tip-label">低桿</span>
+            </div>
+            <div class="tip-caption"><span id="tip-readout">中心擊球</span><button id="reset-tip" type="button">回到中心</button></div>
+            <div class="power-caption"><label for="power">力道</label><output id="power-readout">0%</output></div>
+            <meter id="power" min="0" max="1" value="0"></meter>
+            <button id="shoot" class="primary" type="button" disabled>按住蓄力，放開出桿</button>
+          </section>
+          <section class="shortcut-card" aria-label="鍵盤操作">
+            <p><span>蓄力／出桿</span> <kbd>Space</kbd></p>
+            <p><span>微調瞄準</span> <span><kbd>←</kbd> <kbd>→</kbd></span></p>
+            <p><span>切換視角</span> <kbd>V</kbd></p>
+          </section>
+        </aside>
+      </section>
+    </main>
+
+    <dialog id="rank-dialog">
+      <div class="dialog-heading"><h2>本機排行</h2><button id="close-ranks" type="button">關閉</button></div>
+      <p class="dialog-description">依犯規、桿數和完賽時間排序，保留前十局。</p>
+      <div id="ranking"></div>
+    </dialog>
+
+    <dialog id="finish-dialog">
+      <div class="dialog-heading"><h2>九號球入袋</h2><button id="close-finish" type="button">關閉</button></div>
+      <p id="finish-summary"></p>
+      <form id="name-form" hidden>
+        <label for="player-name">排行榜姓名或暱稱</label>
+        <div class="name-fields"><input id="player-name" maxlength="32" autocomplete="nickname" required>
+        <button class="primary" type="submit">儲存成績</button></div>
+        <p id="name-status" role="status"></p>
+      </form>
+      <button id="watch-finish" type="button">回放這局</button>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

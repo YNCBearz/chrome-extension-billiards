@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "九號球練習室",
+  "version": "0.1.0",
+  "description": "離線的單人 3D 九號球與瞄準練習。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt+PD5Xpu0+m4t0FZa/AWz5P9D41H9WohIYjUGwTTJnVUronBEhpke4fyc58VV/836DQEx6HIGNMUd1z8PmchwgCDA3uHGNPsiB9e4herSj6E+vLRuTzWcPiSkzBxEas79nUzeBbESc4CyUFTOOP9iM6KGKoXhyqrzE0tb+DlQUS3jlaK78tkTbhnTPnYp6AmoWVUud/WpkueJ/TzBMTPt7RNhBWtZjUnrDBXqKP12dQNz4rHrMqWHlh8zyUNf9h3GnnRkXh75j9CK+rtBkPUHDpmTCNgxZa2SqF3lAu3AFjJKXiF4IhKqVrYhTDdRvvXVeq9MJ0RdwcOFd2of/VehQIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "開啟九號球練習室"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "unlimitedStorage"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
