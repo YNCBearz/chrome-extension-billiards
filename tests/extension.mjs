@@ -62,7 +62,7 @@ async function chargeFull(page) {
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '擊球中');
 }
 
-async function lastStroke(page) {
+async function savedGame(page) {
   return page.evaluate(() => new Promise((resolve, reject) => {
     const request = indexedDB.open('nine-ball-practice');
     request.onerror = () => reject(request.error);
@@ -72,7 +72,7 @@ async function lastStroke(page) {
       progress.onerror = () => { db.close(); reject(progress.error); };
       progress.onsuccess = () => {
         db.close();
-        resolve(progress.result.game.shots.at(-1).stroke);
+        resolve(progress.result.game);
       };
     };
   }));
@@ -112,8 +112,10 @@ try {
   assert.equal(await page.locator('#stage').textContent(), '擺放母球');
   await page.locator('#viewport').focus();
   await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
   await placeCue(page);
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await screenshot(page, 'before-follow');
   await chargeFull(page);
   assert.equal(await page.locator('#low-view').getAttribute('aria-pressed'), 'true');
@@ -150,13 +152,24 @@ try {
   await page.locator('#new-game').click();
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '擺放母球');
   assert.equal(await page.locator('#shot-count').textContent(), '0');
+  await page.locator('#viewport').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await placeCue(page);
   await chargeFull(page);
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '瞄準', { timeout: 15000 });
+  const afterBreak = await savedGame(page);
+  const { placement, stroke: opening } = afterBreak.shots[0];
+  const one = afterBreak.layout.objectBalls.find(ball => ball.id === 1);
+  assert.ok(Math.abs(opening.phi - Math.atan2(one.y - placement.y, one.x - placement.x)) < 1e-10);
   await page.close();
   page = await openGame();
   assert.equal(await page.locator('#stage').textContent(), '瞄準');
   assert.equal(await page.locator('#shot-count').textContent(), '1');
+  const cue = afterBreak.balls.find(ball => ball.id === 0);
+  const targetId = Math.min(...afterBreak.balls.filter(ball => ball.id > 0).map(ball => ball.id));
+  const target = afterBreak.balls.find(ball => ball.id === targetId);
+  const defaultAngle = Math.atan2(target.y - cue.y, target.x - cue.x);
+  assert.equal(await page.locator('#target').textContent(), String(targetId));
   await page.locator('#viewport').focus();
   await page.keyboard.press('ArrowRight');
   const aimTable = await page.locator('#viewport').boundingBox();
@@ -164,12 +177,12 @@ try {
   const y = Math.round(aimTable.y + aimTable.height / 2);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 1, y);
+  await page.mouse.move(x + 10, y);
   await page.mouse.up();
   await page.keyboard.press('Space');
   await page.waitForFunction(() => document.querySelector('#shot-count').textContent === '2');
-  const stroke = await lastStroke(page);
-  assert.ok(Math.abs(stroke.phi - (Math.PI / 2 - .00945)) < 1e-10, `Saved heading: ${stroke.phi}`);
+  const { stroke } = (await savedGame(page)).shots.at(-1);
+  assert.ok(Math.abs(stroke.phi - (defaultAngle - .018)) < 1e-10, `Saved heading: ${stroke.phi}`);
   assert.ok(stroke.v0 >= .1 && stroke.v0 < .3, `Tap speed: ${stroke.v0}`);
   assert.deepEqual(remote, []);
   assert.deepEqual(problems, []);

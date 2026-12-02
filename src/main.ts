@@ -109,17 +109,22 @@ async function start() {
     view = new TableView(viewport, tableLayout);
   }
 
-  function resetStroke(resetAngle = false) {
+  function aimAtTarget() {
+    const cue = cuePosition();
+    const targetId = lowestBall(game.balls);
+    const target = game.balls.find(ball => ball.id === targetId);
+    angle = cue && target ? Math.atan2(target.y - cue.y, target.x - cue.x) : Math.PI / 2;
+  }
+
+  function resetStroke(resetView = false) {
     tip = { x: 0, y: 0 };
     aimLocked = false;
     placement = null;
     hover = undefined;
     hoverError = '';
     placingByKeyboard = false;
-    if (resetAngle) {
-      angle = Math.PI / 2;
-      top = false;
-    }
+    aimAtTarget();
+    if (resetView) top = false;
   }
 
   function power(at = performance.now()) {
@@ -187,7 +192,7 @@ async function start() {
       : rolling ? '擊球中' : saving ? '儲存中' : game.phase === 'complete' ? '完賽'
       : isPlacing ? '擺放母球' : game.phase === 'break' ? '準備開球' : '瞄準';
     tableHelp.hidden = !isPlacing;
-    tableHelp.textContent = game.phase === 'break' ? '點選白色開球線後方的淺色區域擺放母球' : '點選桌面擺放自由球';
+    tableHelp.textContent = game.phase === 'break' ? '點選淺色區域擺放母球，球心須在白色開球線後方' : '點選桌面擺放自由球';
     replayPanel.hidden = !replay;
     newButton.disabled = busy || !!replay;
     rankButton.disabled = busy;
@@ -225,6 +230,7 @@ async function start() {
       return;
     }
     placement = point;
+    aimAtTarget();
     hover = undefined;
     hoverError = '';
     message = '';
