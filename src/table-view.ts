@@ -8,7 +8,6 @@ const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
 const projected = new T.Vector3();
 const qA = new T.Quaternion();
 const qB = new T.Quaternion();
-const shotTarget = new T.Vector3(.12, -.25, 0);
 
 function meshBox(width: number, height: number, length: number, material: T.Material) {
   return new T.Mesh(new T.BoxGeometry(width, height, length), material);
@@ -53,7 +52,6 @@ export class TableView {
   private readonly scene = new T.Scene();
   private readonly top = new T.OrthographicCamera(-2, 2, 1, -1, 0.01, 25);
   private readonly low = new T.PerspectiveCamera(56, 1, 0.015, 25);
-  private readonly shot = new T.PerspectiveCamera(42, 1, 0.015, 25);
   private readonly ray = new T.Raycaster();
   private readonly ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   private readonly balls: T.Mesh[] = [];
@@ -181,8 +179,6 @@ export class TableView {
     this.top.lookAt(0, 0, 0);
     this.low.position.set(0, .35, 1.5);
     this.low.lookAt(0, 0, 0);
-    this.shot.position.copy(shotTarget).add(new T.Vector3(1, 1, .33));
-    this.shot.lookAt(shotTarget);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
@@ -202,32 +198,33 @@ export class TableView {
     this.top.updateProjectionMatrix();
     this.low.aspect = aspect;
     this.low.updateProjectionMatrix();
-    this.fitShotCamera(aspect);
     this.renderer.setSize(width, height, false);
     this.render();
   }
 
-  private fitShotCamera(aspect: number) {
+  shotPullback(shotDuration: number) {
+    const start = this.low.position.clone();
+    const back = new T.Vector3(0, 0, 1).applyQuaternion(this.low.quaternion);
+    const toCamera = this.low.quaternion.clone().invert();
     const { width, length } = this.layout.table;
-    const halfWidth = width / 2 + .14;
-    const halfLength = length / 2 + .14;
-    const toCamera = this.shot.quaternion.clone().invert();
+    const halfWidth = width / 2 + .12;
+    const halfLength = length / 2 + .12;
     const corner = new T.Vector3();
-    const verticalSlope = Math.tan(T.MathUtils.degToRad(this.shot.fov / 2)) * .93;
-    let distance = 0;
-    // Leave a margin around the cabinet even at the corners nearest the camera.
+    const verticalSlope = Math.tan(T.MathUtils.degToRad(this.low.fov / 2)) * .92;
+    let distance = .8;
+    // Fit the playing surface by moving along the camera's current viewing axis.
     for (const x of [-halfWidth, halfWidth]) {
-      for (const y of [-.19, .1]) {
-        for (const z of [-halfLength, halfLength]) {
-          corner.set(x, y, z).sub(shotTarget).applyQuaternion(toCamera);
-          const depth = Math.max(Math.abs(corner.x) / aspect, Math.abs(corner.y)) / verticalSlope;
-          distance = Math.max(distance, corner.z + depth);
-        }
+      for (const z of [-halfLength, halfLength]) {
+        corner.set(x, 0, z).sub(start).applyQuaternion(toCamera);
+        const depth = Math.max(Math.abs(corner.x) / this.low.aspect, Math.abs(corner.y)) / verticalSlope;
+        distance = Math.max(distance, corner.z + depth);
       }
     }
-    this.shot.position.set(0, 0, distance).applyQuaternion(this.shot.quaternion).add(shotTarget);
-    this.shot.aspect = aspect;
-    this.shot.updateProjectionMatrix();
+    const duration = Math.min(.45, shotDuration);
+    return (time: number) => {
+      const progress = T.MathUtils.smoothstep(time, 0, duration);
+      this.low.position.copy(start).addScaledVector(back, distance * progress);
+    };
   }
 
   setPositions(balls: Position[]) {
@@ -266,9 +263,9 @@ export class TableView {
     }
   }
 
-  setCamera(mode: 'top' | 'aim' | 'shot', position?: Point, angle = 0) {
-    this.camera = mode === 'shot' ? this.shot : mode === 'top' ? this.top : this.low;
-    if (mode !== 'aim' || !position) return;
+  setCamera(top: boolean, position?: Point, angle = 0) {
+    this.camera = top ? this.top : this.low;
+    if (top || !position) return;
     const { x, y } = position;
     const dx = Math.cos(angle);
     const dz = -Math.sin(angle);

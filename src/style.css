@@ -43,7 +43,6 @@ h1 { font-size: clamp(1.2rem, 2.5vw, 1.7rem); letter-spacing: .07em; }
 .view-switch { display: flex; gap: 4px; }
 .view-switch button { padding: .4rem .7rem; font-size: .83rem; border-color: transparent; background: transparent; color: var(--muted); }
 .view-switch button[aria-pressed=true] { color: #ffe2ae; background: #343629; }
-.shot-view { padding: .4rem .7rem; font-size: .83rem; color: var(--muted); }
 #lock { margin-right: auto; font-size: .78rem; padding: .35rem .6rem; }
 .stage { color: var(--gold); font-size: .82rem; }
 #viewport {

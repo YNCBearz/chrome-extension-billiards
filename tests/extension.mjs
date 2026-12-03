@@ -54,14 +54,15 @@ async function placeCue(page) {
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '準備開球');
 }
 
-async function chargeFull(page) {
+async function chargeFull(page, selectedView) {
   await page.locator('#viewport').focus();
   await page.keyboard.down('Space');
   await page.waitForFunction(() => document.querySelector('#power-readout').textContent === '100%');
   await page.keyboard.up('Space');
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '擊球中');
-  assert.equal(await page.locator('#shot-view').isVisible(), true);
-  assert.equal(await page.locator('#aim-views').isVisible(), false);
+  const camera = page.locator(`#${selectedView}-view`);
+  assert.equal(await camera.getAttribute('aria-pressed'), 'true');
+  assert.equal(await camera.isDisabled(), true);
 }
 
 async function savedGame(page) {
@@ -105,7 +106,8 @@ try {
   assert.equal(await page.locator('#tip-readout').textContent(), '高桿');
   await page.locator('#reset-tip').click();
   await page.locator('#top-view').click();
-  await chargeFull(page);
+  await screenshot(page, 'top-before-shot');
+  await chargeFull(page, 'top');
   await screenshot(page, 'shot-from-top');
   await page.close();
 
@@ -117,11 +119,11 @@ try {
   await placeCue(page);
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#low-view').getAttribute('aria-pressed'), 'true');
-  await chargeFull(page);
-  await screenshot(page, 'shot-from-aim');
+  await screenshot(page, 'aim-before-shot');
+  await chargeFull(page, 'low');
   if (screenshotDirectory) {
     await page.waitForTimeout(650);
-    await screenshot(page, 'shot-mid-roll');
+    await screenshot(page, 'aim-after-pullback');
   }
   await page.locator('#finish-dialog').waitFor({ timeout: 20000 });
   assert.equal(await page.locator('#shot-count').textContent(), '1');
@@ -156,10 +158,10 @@ try {
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
   await placeCue(page);
   await page.locator('#top-view').click();
-  await chargeFull(page);
+  await chargeFull(page, 'top');
   await page.waitForFunction(() => document.querySelector('#stage').textContent === '瞄準', { timeout: 15000 });
-  assert.equal(await page.locator('#shot-view').isVisible(), false);
   assert.equal(await page.locator('#top-view').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#top-view').isEnabled(), true);
   const afterBreak = await savedGame(page);
   const { placement, stroke: opening } = afterBreak.shots[0];
   const one = afterBreak.layout.objectBalls.find(ball => ball.id === 1);
