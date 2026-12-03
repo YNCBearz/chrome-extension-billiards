@@ -184,7 +184,13 @@ try {
   await page.mouse.down();
   await page.mouse.move(x + 10, y);
   await page.mouse.up();
+  await screenshot(page, 'aim-before-tap');
   await page.keyboard.press('Space');
+  if (screenshotDirectory) {
+    await page.waitForFunction(() => document.querySelector('#stage').textContent === '擊球中');
+    await page.waitForTimeout(500);
+    await screenshot(page, 'aim-tap-pullback');
+  }
   await page.waitForFunction(() => document.querySelector('#shot-count').textContent === '2');
   const { stroke } = (await savedGame(page)).shots.at(-1);
   assert.ok(Math.abs(stroke.phi - (defaultAngle - .018)) < 1e-10, `Saved heading: ${stroke.phi}`);

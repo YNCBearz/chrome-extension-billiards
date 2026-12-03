@@ -4,6 +4,7 @@ import type { Layout, Point, Position, Trajectory } from './model.ts';
 
 const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
   '#e38940', '#36765f', '#813d45', '#262621', '#dba437'];
+const AIM_CAMERA_HEIGHT = .43;
 
 const projected = new T.Vector3();
 const qA = new T.Quaternion();
@@ -51,7 +52,7 @@ export class TableView {
   readonly renderer = new T.WebGLRenderer({ alpha: false, antialias: true });
   private readonly scene = new T.Scene();
   private readonly top = new T.OrthographicCamera(-2, 2, 1, -1, 0.01, 25);
-  private readonly low = new T.PerspectiveCamera(56, 1, 0.015, 25);
+  private readonly low = new T.PerspectiveCamera(38, 1, 0.015, 25);
   private readonly ray = new T.Raycaster();
   private readonly ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   private readonly balls: T.Mesh[] = [];
@@ -177,7 +178,7 @@ export class TableView {
     this.top.up.set(-1, 0, 0);
     this.top.position.set(0, 5, 0);
     this.top.lookAt(0, 0, 0);
-    this.low.position.set(0, .35, 1.5);
+    this.low.position.set(0, AIM_CAMERA_HEIGHT, 1.5);
     this.low.lookAt(0, 0, 0);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -202,7 +203,7 @@ export class TableView {
     this.render();
   }
 
-  shotPullback(shotDuration: number) {
+  shotPullback(shotDuration: number, charge: number) {
     const start = this.low.position.clone();
     const back = new T.Vector3(0, 0, 1).applyQuaternion(this.low.quaternion);
     const toCamera = this.low.quaternion.clone().invert();
@@ -211,15 +212,16 @@ export class TableView {
     const halfLength = length / 2 + .12;
     const corner = new T.Vector3();
     const verticalSlope = Math.tan(T.MathUtils.degToRad(this.low.fov / 2)) * .92;
-    let distance = .8;
-    // Fit the playing surface by moving along the camera's current viewing axis.
+    let fullDistance = .8;
+    // At full charge, fit the playing surface along the current viewing axis.
     for (const x of [-halfWidth, halfWidth]) {
       for (const z of [-halfLength, halfLength]) {
         corner.set(x, 0, z).sub(start).applyQuaternion(toCamera);
         const depth = Math.max(Math.abs(corner.x) / this.low.aspect, Math.abs(corner.y)) / verticalSlope;
-        distance = Math.max(distance, corner.z + depth);
+        fullDistance = Math.max(fullDistance, corner.z + depth);
       }
     }
+    const distance = T.MathUtils.lerp(.2, fullDistance, charge ** 2);
     const duration = Math.min(.45, shotDuration);
     return (time: number) => {
       const progress = T.MathUtils.smoothstep(time, 0, duration);
@@ -269,8 +271,8 @@ export class TableView {
     const { x, y } = position;
     const dx = Math.cos(angle);
     const dz = -Math.sin(angle);
-    this.low.position.set(x - dx * .56, .23, -y - dz * .56);
-    this.low.lookAt(x + dx * .86, this.layout.radius, -y + dz * .86);
+    this.low.position.set(x - dx * .56, AIM_CAMERA_HEIGHT, -y - dz * .56);
+    this.low.lookAt(x + dx * .36, this.layout.radius, -y + dz * .36);
   }
 
   aim(position?: Point, angle = 0, side = 0, lift = 0, charge = 0) {

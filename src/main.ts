@@ -330,7 +330,7 @@ async function start() {
       rolling = true;
       message = '等待全桌停球…';
       update();
-      const pullback = top ? undefined : view.shotPullback(reply.shot.trajectory.duration);
+      const pullback = top ? undefined : view.shotPullback(reply.shot.trajectory.duration, force);
       await animate(reply.shot.trajectory, () => true, pullback);
       rolling = false;
       const next = settleStroke(game, balls, stroke, placement, reply.shot);
