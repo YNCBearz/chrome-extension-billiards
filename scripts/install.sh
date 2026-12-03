@@ -66,8 +66,9 @@ if [ -d "$destination" ]; then
   mv "$destination" "$staging/previous"
 fi
 mv "$staging/next" "$destination"
-printf '\n%s\n%s\n\n%s\n%s\n' 'Chrome extension folder:' "$destination" \
-  'First install: open chrome://extensions, turn on Developer mode, and choose Load unpacked.' \
+printf '\n%s\n%s\n\n%s\n%s\n%s\n' 'Install folder:' "$parent" \
+  'First install: open chrome://extensions and turn on Developer mode.' \
+  'Drag the extension folder onto that page, or select it with Load unpacked.' \
   'Update: open chrome://extensions and click Reload on the extension.'
 
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -105,10 +106,10 @@ else
 fi
 [ "$first_install" -eq 1 ] || exit 0
 if copy_path; then
-  printf '%s\n' 'The folder path is on the clipboard.'
+  printf '%s\n' 'The extension folder path is on the clipboard.'
   [ "$(uname -s)" = Darwin ] && printf '%s\n' 'In the Load unpacked dialog, press Cmd+Shift+G, paste, and press Return.'
 fi
 case "$(uname -s)" in
-  Darwin) open -R "$destination" >/dev/null 2>&1 || true ;;
+  Darwin) open "$parent" >/dev/null 2>&1 || true ;;
   Linux) if has xdg-open; then xdg-open "$parent" >/dev/null 2>&1 || true; fi ;;
 esac

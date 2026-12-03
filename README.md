@@ -28,12 +28,12 @@ npm run package
 powershell -File .\release\install.ps1 -Zip .\release\billiards-chrome.zip
 ```
 
-安裝腳本會解壓縮、印出擴充功能的安裝資料夾，並直接在 Chrome 打開 `chrome://extensions`。第一次安裝時，還會把資料夾路徑複製到剪貼簿，並在 Finder／檔案總管中顯示這個資料夾。
+安裝腳本會解壓縮、印出 `DoReMiBilliards` 安裝資料夾（Linux 為 `doremi-billiards`），並在 Chrome 打開 `chrome://extensions`。第一次安裝時，檔案管理員會打開安裝資料夾，裡面就能看到 `extension`。腳本也會把 `extension` 的完整路徑複製到剪貼簿。
 
 ### 在 Chrome 載入（只有第一次）
 
 1. 在腳本打開的 `chrome://extensions` 頁面，打開右上角「開發人員模式」
-2. 點「載入未封裝項目」，選擇安裝腳本印出的資料夾
+2. 把整個 `extension` 資料夾拖到這個頁面，或點「載入未封裝項目」選取 `extension`
    - macOS：在選擇視窗按 `Cmd+Shift+G`，貼上路徑後按 Return
    - Windows：把路徑貼到選擇視窗上方的網址列
 

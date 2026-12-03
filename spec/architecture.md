@@ -41,6 +41,6 @@ npm ci
 npm run package
 ```
 
-Chrome 可直接載入 `dist/`。要測試從 ZIP 安裝，在 macOS 或 Linux 執行 `sh release/install.sh --zip release/billiards-chrome.zip`。Windows 可用 `powershell -File release/install.ps1 -Zip release/billiards-chrome.zip`。腳本會印出應載入的固定路徑，並在 Chrome 打開 `chrome://extensions`；第一次安裝時另外把路徑複製到剪貼簿，並在 Finder／檔案總管中顯示資料夾。測試時可將環境變數 `BILLIARDS_INSTALL_ROOT` 指向臨時的安裝根目錄，並設定 `BILLIARDS_NO_OPEN=1` 不開任何視窗。
+Chrome 可直接載入 `dist/`。要測試從 ZIP 安裝，在 macOS 或 Linux 執行 `sh release/install.sh --zip release/billiards-chrome.zip`。Windows 可用 `powershell -File release/install.ps1 -Zip release/billiards-chrome.zip`。腳本會印出安裝根目錄，並在 Chrome 打開 `chrome://extensions`。第一次安裝時，腳本會開啟安裝根目錄，讓使用者將裡面的 `extension` 拖到已開啟開發人員模式的 Chrome 擴充功能頁面，也會把 `extension` 的路徑複製到剪貼簿供「載入未封裝項目」使用。測試時可將環境變數 `BILLIARDS_INSTALL_ROOT` 指向臨時的安裝根目錄，並設定 `BILLIARDS_NO_OPEN=1` 不開任何視窗。
 
 GitHub 發佈後，macOS 或 Linux 可用 `sh install.sh OWNER/REPO [TAG]`，Windows 可用 `powershell -File install.ps1 -Repo OWNER/REPO [-Tag TAG]`。省略標籤時下載最新正式發佈。推送 `v*` 標籤時，GitHub Actions 跑測試、打包並建立附帶三項資產的 Release 草稿。 [GitHub CLI Release 指令](https://cli.github.com/manual/gh_release_create)

@@ -49,8 +49,9 @@ try {
     }
     Move-Item -LiteralPath $next -Destination $destination
 
-    Write-Output "Chrome extension folder:`n$destination"
-    Write-Output 'First install: open chrome://extensions, turn on Developer mode, and choose Load unpacked.'
+    Write-Output "Install folder:`n$parent"
+    Write-Output 'First install: open chrome://extensions and turn on Developer mode.'
+    Write-Output 'Drag the extension folder onto that page, or select it with Load unpacked.'
     Write-Output 'Update: open chrome://extensions and click Reload on the extension.'
 
     if ($env:BILLIARDS_NO_OPEN -ne '1') {
@@ -63,9 +64,9 @@ try {
         if ($firstInstall) {
             try {
                 Set-Clipboard -Value $destination
-                Write-Output 'The folder path is on the clipboard: paste it into the Load unpacked dialog.'
+                Write-Output 'The extension folder path is on the clipboard. Paste it into the Load unpacked dialog.'
             } catch {}
-            try { Start-Process -FilePath 'explorer.exe' -ArgumentList "/select,`"$destination`"" } catch {}
+            try { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$parent`"" } catch {}
         }
     }
 } finally {
