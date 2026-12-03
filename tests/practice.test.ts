@@ -78,9 +78,9 @@ test('nine-ball combination wins; a later scratch counts once and respots behind
 
 test('real WASM fixed break is deterministic and can win on a legal nine-ball pocket', () => {
   const game = newGame(layout);
-  const placed = { x: -.04, y: -.725 };
+  const placed = { x: 0, y: -1.005 };
   const balls = [...game.balls, ball(0, placed.x, placed.y)];
-  const p = stroke(cueSpeed(1, true), Math.PI / 2 - .054);
+  const p = stroke(cueSpeed(1, true), Math.PI / 2 - 4 * .009);
   const first = engine.simulate(balls, p);
   const second = engine.simulate([...balls].reverse(), p);
   assert.deepEqual(first.events, second.events);
@@ -92,9 +92,9 @@ test('real WASM fixed break is deterministic and can win on a legal nine-ball po
 
 test('weak shots use a wider charge range and the opening break has a separate speed cap', () => {
   assert.equal(cueSpeed(0, false), .1);
-  assert.equal(cueSpeed(.5, false), .875);
-  assert.equal(cueSpeed(1, false), 3.2);
-  assert.equal(cueSpeed(1, true), 6);
+  assert.equal(cueSpeed(.5, false), .625);
+  assert.equal(cueSpeed(1, false), 2.2);
+  assert.equal(cueSpeed(1, true), 4.8);
   assert.ok(cueSpeed(.5, true) > cueSpeed(.5, false));
 });
 

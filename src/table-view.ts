@@ -8,6 +8,7 @@ const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
 const projected = new T.Vector3();
 const qA = new T.Quaternion();
 const qB = new T.Quaternion();
+const shotTarget = new T.Vector3(.12, -.25, 0);
 
 function meshBox(width: number, height: number, length: number, material: T.Material) {
   return new T.Mesh(new T.BoxGeometry(width, height, length), material);
@@ -52,12 +53,12 @@ export class TableView {
   private readonly scene = new T.Scene();
   private readonly top = new T.OrthographicCamera(-2, 2, 1, -1, 0.01, 25);
   private readonly low = new T.PerspectiveCamera(56, 1, 0.015, 25);
+  private readonly shot = new T.PerspectiveCamera(42, 1, 0.015, 25);
   private readonly ray = new T.Raycaster();
   private readonly ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
   private readonly balls: T.Mesh[] = [];
   private readonly openingArea: T.Mesh;
   private readonly cue = new T.Group();
-  private readonly cueHighlight: T.Mesh;
   private readonly ghost: T.Mesh;
   private readonly trails = new T.Group();
   private camera: T.Camera = this.top;
@@ -161,12 +162,6 @@ export class TableView {
     this.ghost.visible = false;
     this.scene.add(this.ghost);
 
-    this.cueHighlight = new T.Mesh(new T.RingGeometry(radius * 1.3, radius * 1.55, 48),
-      new T.MeshBasicMaterial({ color: '#9bf3de', transparent: true, opacity: .85, depthWrite: false }));
-    this.cueHighlight.rotation.x = -Math.PI / 2;
-    this.cueHighlight.visible = false;
-    this.scene.add(this.cueHighlight);
-
     const tip = new T.Mesh(new T.CylinderGeometry(.006, .006, .023, 14), material('#b7bdad'));
     tip.position.y = .0115;
     const shaft = new T.Mesh(new T.CylinderGeometry(.012, .006, .79, 18), material('#d9ae6f', .48));
@@ -186,6 +181,8 @@ export class TableView {
     this.top.lookAt(0, 0, 0);
     this.low.position.set(0, .35, 1.5);
     this.low.lookAt(0, 0, 0);
+    this.shot.position.copy(shotTarget).add(new T.Vector3(1, 1, .33));
+    this.shot.lookAt(shotTarget);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
@@ -205,8 +202,32 @@ export class TableView {
     this.top.updateProjectionMatrix();
     this.low.aspect = aspect;
     this.low.updateProjectionMatrix();
+    this.fitShotCamera(aspect);
     this.renderer.setSize(width, height, false);
     this.render();
+  }
+
+  private fitShotCamera(aspect: number) {
+    const { width, length } = this.layout.table;
+    const halfWidth = width / 2 + .14;
+    const halfLength = length / 2 + .14;
+    const toCamera = this.shot.quaternion.clone().invert();
+    const corner = new T.Vector3();
+    const verticalSlope = Math.tan(T.MathUtils.degToRad(this.shot.fov / 2)) * .93;
+    let distance = 0;
+    // Leave a margin around the cabinet even at the corners nearest the camera.
+    for (const x of [-halfWidth, halfWidth]) {
+      for (const y of [-.19, .1]) {
+        for (const z of [-halfLength, halfLength]) {
+          corner.set(x, y, z).sub(shotTarget).applyQuaternion(toCamera);
+          const depth = Math.max(Math.abs(corner.x) / aspect, Math.abs(corner.y)) / verticalSlope;
+          distance = Math.max(distance, corner.z + depth);
+        }
+      }
+    }
+    this.shot.position.set(0, 0, distance).applyQuaternion(this.shot.quaternion).add(shotTarget);
+    this.shot.aspect = aspect;
+    this.shot.updateProjectionMatrix();
   }
 
   setPositions(balls: Position[]) {
@@ -245,26 +266,14 @@ export class TableView {
     }
   }
 
-  setCamera(top: boolean, position?: Point, angle = 0) {
-    this.camera = top ? this.top : this.low;
-    if (!top && position) this.positionLowCamera(position.x, -position.y, angle);
-  }
-
-  private positionLowCamera(x: number, z: number, angle: number) {
+  setCamera(mode: 'top' | 'aim' | 'shot', position?: Point, angle = 0) {
+    this.camera = mode === 'shot' ? this.shot : mode === 'top' ? this.top : this.low;
+    if (mode !== 'aim' || !position) return;
+    const { x, y } = position;
     const dx = Math.cos(angle);
     const dz = -Math.sin(angle);
-    this.low.position.set(x - dx * .56, .23, z - dz * .56);
-    this.low.lookAt(x + dx * .86, this.layout.radius, z + dz * .86);
-  }
-
-  followCue(angle?: number) {
-    this.cueHighlight.visible = false;
-    const cueBall = this.balls[0];
-    if (angle === undefined || this.camera !== this.low || !cueBall.visible) return;
-    const { x, z } = cueBall.position;
-    this.positionLowCamera(x, z, angle);
-    this.cueHighlight.position.set(x, .006, z);
-    this.cueHighlight.visible = true;
+    this.low.position.set(x - dx * .56, .23, -y - dz * .56);
+    this.low.lookAt(x + dx * .86, this.layout.radius, -y + dz * .86);
   }
 
   aim(position?: Point, angle = 0, side = 0, lift = 0, charge = 0) {

@@ -24,10 +24,11 @@
       <section class="layout" aria-label="球桌與擊球控制">
         <div class="main-panel">
           <div class="table-toolbar">
-            <div class="view-switch" role="group" aria-label="球桌視角">
+            <div id="aim-views" class="view-switch" role="group" aria-label="球桌視角">
               <button id="low-view" type="button" aria-pressed="true">瞄準視角</button>
               <button id="top-view" type="button" aria-pressed="false">俯視</button>
             </div>
+            <span id="shot-view" class="shot-view" hidden>全桌 3D</span>
             <button id="lock" type="button" title="鎖定瞄準" hidden>鎖定瞄準</button>
             <button id="replace-cue" type="button" hidden>重擺母球</button>
             <span id="stage" class="stage">載入中</span>

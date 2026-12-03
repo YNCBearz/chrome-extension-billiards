@@ -19,8 +19,10 @@ const tableHelp = element('table-help');
 const shootButton = element<HTMLButtonElement>('shoot');
 const lockButton = element<HTMLButtonElement>('lock');
 const tipButton = element<HTMLButtonElement>('tip');
+const aimViews = element('aim-views');
 const lowView = element<HTMLButtonElement>('low-view');
 const topView = element<HTMLButtonElement>('top-view');
+const shotView = element('shot-view');
 const replaceCue = element<HTMLButtonElement>('replace-cue');
 const resultButton = element<HTMLButtonElement>('result');
 const newButton = element<HTMLButtonElement>('new-game');
@@ -143,22 +145,25 @@ async function start() {
 
   function update() {
     const isPlacing = placing();
-    const overview = !!replay || game.phase === 'complete' || isPlacing || top;
+    const camera = rolling || saving ? 'shot'
+      : replay || game.phase === 'complete' || isPlacing || top ? 'top' : 'aim';
     const active = canShoot();
     if (!rolling && !saving && !replay) {
       const balls = placement ? [...game.balls, { id: 0, ...placement }] : game.balls;
       view.setPositions(balls);
     }
-    if (!rolling && !saving) view.setCamera(overview, cuePosition(), angle);
+    view.setCamera(camera, cuePosition(), angle);
     view.aim(active ? cuePosition() : undefined, angle, tip.x, tip.y, power());
     view.placement(isPlacing ? hover : undefined, !hoverError, isPlacing && game.phase === 'break');
     view.render();
 
     viewport.classList.toggle('placing', isPlacing && !busy);
     viewport.classList.toggle('aiming', active && !aimLocked);
-    lowView.setAttribute('aria-pressed', String(!overview));
-    topView.setAttribute('aria-pressed', String(overview));
-    lowView.disabled = isPlacing || rolling || !!replay || game.phase === 'complete';
+    aimViews.hidden = camera === 'shot';
+    shotView.hidden = camera !== 'shot';
+    lowView.setAttribute('aria-pressed', String(camera === 'aim'));
+    topView.setAttribute('aria-pressed', String(camera === 'top'));
+    lowView.disabled = busy || isPlacing || !!replay || game.phase === 'complete';
     topView.disabled = lowView.disabled;
     lockButton.hidden = !active || (!top && !aimLocked);
     replaceCue.hidden = !placement || !!replay || busy;
@@ -272,9 +277,7 @@ async function start() {
     update();
   }
 
-  function animate(
-    trajectory: Trajectory, valid: () => boolean, follow?: { angle: number; until: number },
-  ): Promise<boolean> {
+  function animate(trajectory: Trajectory, valid: () => boolean): Promise<boolean> {
     const started = performance.now();
     return new Promise(resolve => {
       function frame(now: number) {
@@ -284,7 +287,6 @@ async function start() {
         }
         const time = Math.min(trajectory.duration, Math.max(0, (now - started) / 1000));
         view.setFrame(trajectory, time);
-        view.followCue(follow && time < follow.until ? follow.angle : undefined);
         view.render();
         if (time < trajectory.duration) requestAnimationFrame(frame);
         else resolve(true);
@@ -330,10 +332,7 @@ async function start() {
       rolling = true;
       message = '等待全桌停球…';
       update();
-      const cueExit = reply.shot.events.find(event =>
-        event.ball === 0 && (event.kind === 'pocket' || event.kind === 'off'));
-      await animate(reply.shot.trajectory, () => true, { angle: stroke.phi, until: cueExit?.time ?? Infinity });
-      view.followCue();
+      await animate(reply.shot.trajectory, () => true);
       rolling = false;
       const next = settleStroke(game, balls, stroke, placement, reply.shot);
       saving = true;
