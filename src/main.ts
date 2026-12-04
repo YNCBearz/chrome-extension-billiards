@@ -1,7 +1,8 @@
 import './style.css';
+import { CollisionAudio } from './collision-audio.ts';
 import { CHARGE_TIME_MS, KEYBOARD_AIM_STEP, POINTER_AIM_STEP, cueSpeed } from './controls.ts';
 import { BALL_COLORS, LEADERBOARD_SIZE, headString } from './model.ts';
-import type { Game, Layout, Point, Position, Stroke, Trajectory } from './model.ts';
+import type { Game, Layout, Point, Position, Simulation, Stroke, Trajectory } from './model.ts';
 import type { PhysicsReply, PhysicsRequest } from './physics.ts';
 import { foulText, lowestBall, newGame, placementError, settleStroke } from './rules.ts';
 import { compareRanks, openStorage, rankFor } from './storage.ts';
@@ -92,6 +93,7 @@ async function start() {
   let replayIndex = 0;
   let replayToken = 0;
   let replayShot: Trajectory | undefined;
+  const collisionAudio = new CollisionAudio();
 
   function placing() {
     return !replay && !placement && (game.phase === 'break' || game.phase === 'ball-in-hand');
@@ -262,6 +264,7 @@ async function start() {
 
   function beginCharge(source: 'key' | 'pointer') {
     if (!canShoot() || chargeAt !== undefined) return;
+    collisionAudio.prepare();
     chargeAt = performance.now();
     input = source;
     message = '';
@@ -282,16 +285,20 @@ async function start() {
   }
 
   function animate(
-    trajectory: Trajectory, valid: () => boolean, moveCamera?: (time: number) => void,
+    simulation: Simulation, valid: () => boolean, moveCamera?: (time: number) => void,
   ): Promise<boolean> {
+    const { trajectory, events } = simulation;
+    const audio = collisionAudio.forShot(events);
     const started = performance.now();
     return new Promise(resolve => {
       function frame(now: number) {
         if (!valid()) {
+          audio.cancel();
           resolve(false);
           return;
         }
         const time = Math.min(trajectory.duration, Math.max(0, (now - started) / 1000));
+        audio.advance(time);
         view.setFrame(trajectory, time);
         moveCamera?.(time);
         view.render();
@@ -320,6 +327,7 @@ async function start() {
 
   async function release(source: 'key' | 'pointer') {
     if (chargeAt === undefined || input !== source) return;
+    collisionAudio.prepare();
     const force = power();
     chargeAt = undefined;
     input = undefined;
@@ -340,7 +348,7 @@ async function start() {
       message = '等待全桌停球…';
       update();
       const pullback = top ? undefined : view.shotPullback(reply.shot.trajectory.duration, force);
-      await animate(reply.shot.trajectory, () => true, pullback);
+      await animate(reply.shot, () => true, pullback);
       rolling = false;
       const next = settleStroke(game, balls, stroke, placement, reply.shot);
       saving = true;
@@ -373,6 +381,7 @@ async function start() {
   async function play(index: number, continuous: boolean) {
     const selected = replay;
     if (!selected) return;
+    collisionAudio.prepare();
     const token = ++replayToken;
     for (let cursor = index; cursor < selected.shots.length; cursor++) {
       replayIndex = cursor;
@@ -382,7 +391,7 @@ async function start() {
       message = `回放第 ${cursor + 1} 桿…`;
       view.setTrails();
       update();
-      if (!await animate(shot.simulation.trajectory, () => token === replayToken)) return;
+      if (!await animate(shot.simulation, () => token === replayToken)) return;
       view.setPositions(shot.final);
       message = outcomeText(shot);
       replayShot = shot.simulation.trajectory;

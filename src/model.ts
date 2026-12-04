@@ -42,7 +42,7 @@ export interface Stroke {
 }
 
 export type ShotEvent =
-  | { kind: 'contact'; time: number; ball: number; other: number }
+  | { kind: 'contact'; time: number; ball: number; other: number; speed?: number; updatedBalls?: number }
   | { kind: 'rail' | 'pocket' | 'off'; time: number; ball: number };
 
 export interface Trajectory {

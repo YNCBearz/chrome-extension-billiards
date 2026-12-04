@@ -111,7 +111,10 @@ test('ball examples distinguish straight, symmetric cuts, a thin contact, and a 
   assert.ok(lx > 0 && rx < 0 && ly > 0);
   assert.ok(Math.abs(lx + rx) < 1e-5 && Math.abs(ly - ry) < 1e-5);
   assert.ok(straight.final.every(b => Math.abs(b.x) < 1e-6));
-  assert.ok(thin.events.some(event => event.kind === 'contact'));
+  const straightContact = straight.events.find(event => event.kind === 'contact');
+  const thinContact = thin.events.find(event => event.kind === 'contact');
+  assert.ok(straightContact?.speed && thinContact?.speed);
+  assert.ok(thinContact.speed < straightContact.speed / 2);
   assert.ok(!miss.events.some(event => event.kind === 'contact'));
 });
 

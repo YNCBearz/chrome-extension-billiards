@@ -28,6 +28,15 @@ async function launch() {
   context.on('request', request => {
     if (/^https?:/.test(request.url())) remote.push(request.url());
   });
+  await context.addInitScript(() => {
+    window.collisionSamples = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args);
+      if (this.buffer) window.collisionSamples.push(this.buffer.duration);
+      return result;
+    };
+  });
   await context.setOffline(true);
   return openGame();
 }
@@ -137,6 +146,7 @@ try {
     await screenshot(page, 'aim-after-pullback');
   }
   await page.locator('#finish-dialog').waitFor({ timeout: 20000 });
+  assert.ok(await page.evaluate(() => new Set(window.collisionSamples).size >= 2));
   assert.equal(await page.locator('#shot-count').textContent(), '1');
   assert.equal(await page.locator('#foul-count').textContent(), '0');
   await page.locator('#player-name').fill('離線球手');
@@ -158,6 +168,7 @@ try {
   await page.getByRole('button', { name: '回放', exact: true }).click();
   await page.locator('#replay').waitFor();
   await page.waitForFunction(() => document.querySelector('#status').textContent === '九號球入袋，球局完成。');
+  assert.ok(await page.evaluate(() => new Set(window.collisionSamples).size >= 2));
   await screenshot(page, 'replay');
   await page.getByRole('button', { name: '整局連播' }).click();
   assert.match(await page.locator('#status').textContent(), /回放第 1 桿/);

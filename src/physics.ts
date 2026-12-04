@@ -2,7 +2,7 @@ import init, { kernel_version, new_rack_scenario, simulate_json, WasmSampler } f
 import { FRAME_RATE, FRAME_STRIDE, POCKETED } from './model.ts';
 import type { Layout, Position, ShotEvent, Simulation, Stroke, Table } from './model.ts';
 
-type RawEvent = { t: number; kind: 'Rest' | {
+type RawEvent = { t: number; post: unknown[]; kind: 'Rest' | {
   BallBall?: { b1: number; b2: number };
   BallLinearCushion?: { ball: number };
   BallCircularCushion?: { ball: number };
@@ -59,11 +59,14 @@ export async function initializePhysics(source: URL | BufferSource) {
     if (rest?.kind !== 'Rest') throw new Error('物理引擎在全桌停球前結束');
 
     const events: ShotEvent[] = [];
-    for (const { t, kind } of output.events) {
+    for (const { t, kind, post } of output.events) {
       if (kind === 'Rest') continue;
       const collision = kind.BallBall;
       const rail = kind.BallLinearCushion ?? kind.BallCircularCushion;
-      if (collision) events.push({ kind: 'contact', time: t, ball: collision.b1, other: collision.b2 });
+      if (collision) events.push({
+        kind: 'contact', time: t, ball: collision.b1, other: collision.b2,
+        updatedBalls: post.length,
+      });
       if (rail) events.push({ kind: 'rail', time: t, ball: rail.ball });
       if (kind.BallPocket) events.push({ kind: 'pocket', time: t, ball: kind.BallPocket.ball });
       if (kind.BallOffTable) events.push({ kind: 'off', time: t, ball: kind.BallOffTable.ball });
@@ -77,6 +80,26 @@ export async function initializePhysics(source: URL | BufferSource) {
       const lastFrame = Math.ceil(duration * FRAME_RATE);
       const frames = new Float32Array((lastFrame + 1) * stride);
       const buffer = new Float64Array(stride);
+      const earlier = new Float64Array(stride);
+      const axes = [0, 1, 2];
+      for (const event of events) {
+        if (event.kind !== 'contact') continue;
+        // Both samples precede impact, so rail rebounds and velocity transfers
+        // after contact cannot increase the measured closing speed.
+        const nearTime = Math.max(0, event.time - .000001);
+        const earlyTime = Math.max(0, nearTime - .0001);
+        if (nearTime === earlyTime) continue;
+        sampler.sample_into(earlyTime, earlier);
+        sampler.sample_into(nearTime, buffer);
+        const a = ballIds.indexOf(event.ball) * FRAME_STRIDE;
+        const b = ballIds.indexOf(event.other) * FRAME_STRIDE;
+        const separation = axes.map(axis => buffer[b + axis] - buffer[a + axis]);
+        const distance = Math.hypot(...separation);
+        if (distance === 0) continue;
+        const closing = separation.reduce((total, delta, axis) =>
+          total + delta * (earlier[b + axis] - earlier[a + axis] - delta), 0);
+        event.speed = Math.max(0, closing / (distance * (nearTime - earlyTime)));
+      }
       for (let i = 0; i <= lastFrame; i++) {
         sampler.sample_into(Math.min(i / FRAME_RATE, duration), buffer);
         frames.set(buffer, i * stride);
