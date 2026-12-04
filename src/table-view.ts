@@ -1,9 +1,9 @@
 import * as T from 'three';
+import { aimGuideDistance } from './aim-guide.ts';
 import { BALL_COLORS, FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
 import type { Layout, Point, Position, Trajectory } from './model.ts';
 
 const AIM_CAMERA_HEIGHT = .43;
-const AIM_LINE_LENGTH = .24;
 
 const projected = new T.Vector3();
 const qA = new T.Quaternion();
@@ -293,18 +293,13 @@ export class TableView {
       .addScaledVector(back, radius + .012 + charge * .14);
   }
 
-  setAimGuide(position?: Point, angle = 0) {
+  setAimGuide(position: Point | undefined, angle: number, balls: readonly Position[]) {
     this.guideLine.visible = false;
     if (!position) return;
-    const { radius, table } = this.layout;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
-    const start = radius + .008;
-    const end = Math.min(
-      start + AIM_LINE_LENGTH,
-      (table.width / 2 - Math.sign(dx) * position.x) / Math.abs(dx),
-      (table.length / 2 - Math.sign(dy) * position.y) / Math.abs(dy),
-    );
+    const start = this.layout.radius + .008;
+    const end = aimGuideDistance(this.layout, position, { x: dx, y: dy }, balls);
     const length = end - start;
     if (length <= 0) return;
     const center = (start + end) / 2;

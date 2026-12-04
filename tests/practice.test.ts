@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
+import { aimGuideDistance } from '../src/aim-guide.ts';
 import { cueSpeed } from '../src/controls.ts';
 import { FRAME_RATE, FRAME_STRIDE, headString } from '../src/model.ts';
 import type { Game, ShotEvent, Stroke, Trajectory } from '../src/model.ts';
@@ -20,6 +21,23 @@ function xy(trajectory: Trajectory, id: number, seconds: number) {
   const offset = (frame * trajectory.ballIds.length + trajectory.ballIds.indexOf(id)) * FRAME_STRIDE;
   return [trajectory.frames[offset], trajectory.frames[offset + 1]];
 }
+
+test('aim guide extends to the nearest ball, cushion or pocket', () => {
+  const { radius, table } = layout;
+  const cue = ball(0, 0, -.5);
+  const towardEnd = { x: 0, y: 1 };
+  const towardSide = { x: 1, y: 0 };
+  const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8);
+  const cut = [cue, ball(1, 0, .5), ball(2, radius, 0), ball(3, 0, -.7)];
+  near(aimGuideDistance(layout, cue, towardEnd, cut), .5 - Math.sqrt(3) * radius);
+  near(aimGuideDistance(layout, cue, towardSide, [cue]), table.width / 2 - radius);
+  const miss = [cue, ball(1, 2.01 * radius, 0)];
+  near(aimGuideDistance(layout, cue, towardEnd, miss), .5 + table.length / 2 - radius);
+  const pocket = table.pockets.find(pocket => pocket.center.x > 0 && pocket.center.y === 0)!;
+  near(aimGuideDistance(layout, { x: 0, y: 0 }, towardSide, []), pocket.center.x - pocket.radius);
+  const jaw = table.circular.find(jaw => jaw.center.x > 0 && Math.abs(jaw.center.y) < .1)!;
+  near(aimGuideDistance(layout, { x: 0, y: jaw.center.y }, towardSide, []), jaw.center.x - jaw.radius - radius);
+});
 
 test('9-foot geometry, rack on the foot spot and legal cue placement', () => {
   const game = newGame(layout);
