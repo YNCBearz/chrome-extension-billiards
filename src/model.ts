@@ -3,6 +3,8 @@ export const FRAME_STRIDE = 8;
 export const POCKETED = 4;
 export const REPLAY_FORMAT = 1;
 export const LEADERBOARD_SIZE = 10;
+export const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
+  '#e38940', '#36765f', '#813d45', '#262621', '#dba437'];
 
 export interface Point { x: number; y: number }
 export interface Position extends Point { id: number }

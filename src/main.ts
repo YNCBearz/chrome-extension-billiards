@@ -1,6 +1,6 @@
 import './style.css';
 import { CHARGE_TIME_MS, KEYBOARD_AIM_STEP, POINTER_AIM_STEP, cueSpeed } from './controls.ts';
-import { LEADERBOARD_SIZE, headString } from './model.ts';
+import { BALL_COLORS, LEADERBOARD_SIZE, headString } from './model.ts';
 import type { Game, Layout, Point, Position, Stroke, Trajectory } from './model.ts';
 import type { PhysicsReply, PhysicsRequest } from './physics.ts';
 import { foulText, lowestBall, newGame, placementError, settleStroke } from './rules.ts';
@@ -14,6 +14,7 @@ function element<T extends HTMLElement>(id: string): T {
 const viewport = element('viewport');
 const status = element('status');
 const stage = element('stage');
+const targetBadge = element('target');
 const saveStatus = element('save-status');
 const tableHelp = element('table-help');
 const shootButton = element<HTMLButtonElement>('shoot');
@@ -186,8 +187,11 @@ async function start() {
     const shots = replayed ? scoreGame.shots.slice(0, replayIndex + 1) : scoreGame.shots;
     element('shot-count').textContent = String(shots.length);
     element('foul-count').textContent = String(replayed ? shots.filter(shot => shot.fouls.length).length : scoreGame.foulCount);
-    element('target').textContent = (replayed?.phase ?? scoreGame.phase) === 'complete'
-      || !Number.isFinite(target) ? '–' : String(target);
+    const targetColor = (replayed?.phase ?? scoreGame.phase) === 'complete' ? undefined : BALL_COLORS[target];
+    targetBadge.textContent = targetColor ? String(target) : '–';
+    targetBadge.style.setProperty('--target-surface', target === 9 && targetColor
+      ? `linear-gradient(${BALL_COLORS[0]} 30%, ${targetColor} 30% 70%, ${BALL_COLORS[0]} 70%)`
+      : targetColor ?? '');
     stage.textContent = replay ? `回放 · ${replayIndex + 1} / ${replay.shots.length}`
       : rolling ? '擊球中' : saving ? '儲存中' : game.phase === 'complete' ? '完賽'
       : isPlacing ? '擺放母球' : game.phase === 'break' ? '準備開球' : '瞄準';

@@ -66,7 +66,10 @@ h1 { font-size: clamp(1.2rem, 2.5vw, 1.7rem); letter-spacing: .07em; }
 .score div + div { border-left: 1px solid var(--line); }
 .score span, .tip-label, label, .tip-caption, .power-caption { color: var(--muted); font-size: .81rem; }
 .score strong { font-variant-numeric: tabular-nums; font-size: 1.34rem; line-height: 30px; }
-.score .target { background: #efe6cf; color: #211810; min-width: 30px; border-radius: 50%; font-size: 1rem; }
+.score .target {
+  background: radial-gradient(circle, #efe6cf 9px, transparent 9.5px), var(--target-surface, #efe6cf);
+  color: #211810; min-width: 30px; border-radius: 50%; font-size: 1rem;
+}
 .stroke-card, .shortcut-card { padding: 14px; }
 h2 { font-size: 1.03rem; font-weight: 650; }
 .tip-control { text-align: center; margin: 13px 0 5px; }

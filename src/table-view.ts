@@ -1,9 +1,7 @@
 import * as T from 'three';
-import { FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
+import { BALL_COLORS, FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
 import type { Layout, Point, Position, Trajectory } from './model.ts';
 
-const BALL_COLORS = ['#f5ecdc', '#e7ad2d', '#396db1', '#be453e', '#765496',
-  '#e38940', '#36765f', '#813d45', '#262621', '#dba437'];
 const AIM_CAMERA_HEIGHT = .43;
 
 const projected = new T.Vector3();
