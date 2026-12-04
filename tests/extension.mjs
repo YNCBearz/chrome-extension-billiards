@@ -99,6 +99,17 @@ try {
   await page.locator('#replace-cue').click();
   await placeCue(page);
   await screenshot(page, 'aim');
+  const guide = page.locator('#aim-guide');
+  const canvas = page.locator('#viewport canvas');
+  for (const camera of ['low-view', 'top-view']) {
+    await page.locator(`#${camera}`).click();
+    assert.equal(await guide.getAttribute('aria-pressed'), 'true');
+    const withGuide = await canvas.screenshot();
+    await guide.click();
+    assert.equal(await guide.getAttribute('aria-pressed'), 'false');
+    assert.notDeepEqual(await canvas.screenshot(), withGuide);
+    await guide.click();
+  }
   await page.locator('#top-view').click();
   await page.locator('#replace-cue').click();
   await placeCue(page);

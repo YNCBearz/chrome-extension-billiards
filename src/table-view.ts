@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { aimGuideEnd } from './aim-guide.ts';
 import { BALL_COLORS, FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
 import type { Layout, Point, Position, Trajectory } from './model.ts';
 
@@ -56,6 +57,8 @@ export class TableView {
   private readonly balls: T.Mesh[] = [];
   private readonly openingArea: T.Mesh;
   private readonly cue = new T.Group();
+  private readonly guide = new T.Group();
+  private readonly guideLine: T.Mesh;
   private readonly ghost: T.Mesh;
   private readonly trails = new T.Group();
   private camera: T.Camera = this.top;
@@ -168,6 +171,15 @@ export class TableView {
     this.cue.add(tip, shaft, butt);
     this.cue.visible = false;
     this.scene.add(this.cue);
+
+    const guideMaterial = new T.MeshBasicMaterial({ color: '#fff5d6', transparent: true, opacity: .85, depthWrite: false });
+    this.guideLine = new T.Mesh(new T.PlaneGeometry(1, .007), guideMaterial);
+    this.guideLine.rotation.x = -Math.PI / 2;
+    const guideEnd = new T.Mesh(new T.RingGeometry(radius - .004, radius, 40), guideMaterial.clone());
+    guideEnd.rotation.x = -Math.PI / 2;
+    this.guide.add(this.guideLine, guideEnd);
+    this.guide.visible = false;
+    this.scene.add(this.guide);
     this.scene.add(this.trails);
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -283,6 +295,20 @@ export class TableView {
     this.cue.quaternion.setFromUnitVectors(T.Object3D.DEFAULT_UP, back);
     this.cue.position.set(position.x + y * side * radius, radius + lift * radius, -position.y + x * side * radius)
       .addScaledVector(back, radius + .012 + charge * .14);
+  }
+
+  setAimGuide(position: Point | undefined, angle: number, balls: readonly Position[]) {
+    this.guide.visible = !!position;
+    if (!position) return;
+    const { radius } = this.layout;
+    const end = aimGuideEnd(this.layout, position, angle, balls);
+    const length = Math.hypot(end.x - position.x, end.y - position.y) - 2 * radius;
+    this.guide.position.set(end.x, .007, -end.y);
+    this.guide.rotation.y = angle;
+    this.guideLine.visible = length > 0;
+    if (length <= 0) return;
+    this.guideLine.position.x = -radius - length / 2;
+    this.guideLine.scale.x = length;
   }
 
   placement(point?: Point, valid = false, opening = false) {

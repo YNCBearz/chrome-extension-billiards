@@ -19,6 +19,7 @@ const saveStatus = element('save-status');
 const tableHelp = element('table-help');
 const shootButton = element<HTMLButtonElement>('shoot');
 const lockButton = element<HTMLButtonElement>('lock');
+const aimGuideButton = element<HTMLButtonElement>('aim-guide');
 const tipButton = element<HTMLButtonElement>('tip');
 const lowView = element<HTMLButtonElement>('low-view');
 const topView = element<HTMLButtonElement>('top-view');
@@ -73,6 +74,7 @@ async function start() {
   let view = new TableView(viewport, tableLayout);
   let top = false;
   let aimLocked = false;
+  let showAimGuide = true;
   let angle = Math.PI / 2;
   let tip: Point = { x: 0, y: 0 };
   let placement: Point | null = null;
@@ -152,6 +154,7 @@ async function start() {
     }
     if (!rolling && !saving) view.setCamera(overview, cuePosition(), angle);
     view.aim(active ? cuePosition() : undefined, angle, tip.x, tip.y, power());
+    view.setAimGuide(active && showAimGuide ? cuePosition() : undefined, angle, game.balls);
     view.placement(isPlacing ? hover : undefined, !hoverError, isPlacing && game.phase === 'break');
     view.render();
 
@@ -162,6 +165,8 @@ async function start() {
     lowView.disabled = busy || isPlacing || !!replay || game.phase === 'complete';
     topView.disabled = lowView.disabled;
     lockButton.hidden = !active || (!top && !aimLocked);
+    aimGuideButton.disabled = !active;
+    aimGuideButton.setAttribute('aria-pressed', String(showAimGuide));
     replaceCue.hidden = !placement || !!replay || busy;
     replaceCue.disabled = chargeAt !== undefined;
     resultButton.hidden = game.phase !== 'complete' || !!replay;
@@ -536,6 +541,11 @@ async function start() {
     if (chargeAt !== undefined) return;
     aimLocked = !aimLocked;
     message = '';
+    update();
+    if (event.detail) viewport.focus({ preventScroll: true });
+  };
+  aimGuideButton.onclick = event => {
+    showAimGuide = !showAimGuide;
     update();
     if (event.detail) viewport.focus({ preventScroll: true });
   };

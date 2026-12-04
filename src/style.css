@@ -44,6 +44,8 @@ h1 { font-size: clamp(1.2rem, 2.5vw, 1.7rem); letter-spacing: .07em; }
 .view-switch button { padding: .4rem .7rem; font-size: .83rem; border-color: transparent; background: transparent; color: var(--muted); }
 .view-switch button[aria-pressed=true] { color: #ffe2ae; background: #343629; }
 #lock { margin-right: auto; font-size: .78rem; padding: .35rem .6rem; }
+#aim-guide { font-size: .78rem; padding: .35rem .6rem; }
+#aim-guide[aria-pressed=true] { color: #ffe2ae; background: #343629; }
 .stage { color: var(--gold); font-size: .82rem; }
 #viewport {
   position: relative; height: min(66vh, 720px); min-height: 360px; background: #151d19;
