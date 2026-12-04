@@ -1,9 +1,9 @@
 import * as T from 'three';
-import { aimGuideEnd } from './aim-guide.ts';
 import { BALL_COLORS, FRAME_RATE, FRAME_STRIDE, POCKETED, headString } from './model.ts';
 import type { Layout, Point, Position, Trajectory } from './model.ts';
 
 const AIM_CAMERA_HEIGHT = .43;
+const AIM_LINE_LENGTH = .24;
 
 const projected = new T.Vector3();
 const qA = new T.Quaternion();
@@ -57,7 +57,6 @@ export class TableView {
   private readonly balls: T.Mesh[] = [];
   private readonly openingArea: T.Mesh;
   private readonly cue = new T.Group();
-  private readonly guide = new T.Group();
   private readonly guideLine: T.Mesh;
   private readonly ghost: T.Mesh;
   private readonly trails = new T.Group();
@@ -175,11 +174,8 @@ export class TableView {
     const guideMaterial = new T.MeshBasicMaterial({ color: '#fff5d6', transparent: true, opacity: .85, depthWrite: false });
     this.guideLine = new T.Mesh(new T.PlaneGeometry(1, .007), guideMaterial);
     this.guideLine.rotation.x = -Math.PI / 2;
-    const guideEnd = new T.Mesh(new T.RingGeometry(radius - .004, radius, 40), guideMaterial.clone());
-    guideEnd.rotation.x = -Math.PI / 2;
-    this.guide.add(this.guideLine, guideEnd);
-    this.guide.visible = false;
-    this.scene.add(this.guide);
+    this.guideLine.visible = false;
+    this.scene.add(this.guideLine);
     this.scene.add(this.trails);
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -297,18 +293,25 @@ export class TableView {
       .addScaledVector(back, radius + .012 + charge * .14);
   }
 
-  setAimGuide(position: Point | undefined, angle: number, balls: readonly Position[]) {
-    this.guide.visible = !!position;
+  setAimGuide(position?: Point, angle = 0) {
+    this.guideLine.visible = false;
     if (!position) return;
-    const { radius } = this.layout;
-    const end = aimGuideEnd(this.layout, position, angle, balls);
-    const length = Math.hypot(end.x - position.x, end.y - position.y) - 2 * radius;
-    this.guide.position.set(end.x, .007, -end.y);
-    this.guide.rotation.y = angle;
-    this.guideLine.visible = length > 0;
+    const { radius, table } = this.layout;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const start = radius + .008;
+    const end = Math.min(
+      start + AIM_LINE_LENGTH,
+      (table.width / 2 - Math.sign(dx) * position.x) / Math.abs(dx),
+      (table.length / 2 - Math.sign(dy) * position.y) / Math.abs(dy),
+    );
+    const length = end - start;
     if (length <= 0) return;
-    this.guideLine.position.x = -radius - length / 2;
+    const center = (start + end) / 2;
+    this.guideLine.position.set(position.x + dx * center, .007, -(position.y + dy * center));
+    this.guideLine.rotation.z = angle;
     this.guideLine.scale.x = length;
+    this.guideLine.visible = true;
   }
 
   placement(point?: Point, valid = false, opening = false) {

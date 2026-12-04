@@ -154,7 +154,7 @@ async function start() {
     }
     if (!rolling && !saving) view.setCamera(overview, cuePosition(), angle);
     view.aim(active ? cuePosition() : undefined, angle, tip.x, tip.y, power());
-    view.setAimGuide(active && showAimGuide ? cuePosition() : undefined, angle, game.balls);
+    view.setAimGuide(active && showAimGuide ? cuePosition() : undefined, angle);
     view.placement(isPlacing ? hover : undefined, !hoverError, isPlacing && game.phase === 'break');
     view.render();
 
